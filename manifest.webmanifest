@@ -1,7 +1,7 @@
 {
   "name": "Lyrics — Stage Viewer",
   "short_name": "Lyrics",
-  "start_url": "./",
+  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#111315",
@@ -13,5 +13,6 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "id": "./"
 }
