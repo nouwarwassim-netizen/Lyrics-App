@@ -1,6 +1,6 @@
 {
-  "name": "leeriks",
-  "short_name": "leeriks",
+  "name": "Leeriks",
+  "short_name": "Leeriks",
   "start_url": "/Lyrics-App/app.html",
   "scope": "/Lyrics-App/",
   "display": "standalone",
@@ -18,6 +18,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "id": "/Lyrics-App/",
