@@ -1,6 +1,6 @@
 {
-  "name": "Leeriks",
-  "short_name": "Leeriks",
+  "name": "Lyriks",
+  "short_name": "Lyriks",
   "start_url": "/Lyrics-App/app.html",
   "scope": "/Lyrics-App/",
   "display": "standalone",
