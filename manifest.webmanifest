@@ -1,6 +1,6 @@
 {
-  "name": "Lyriks",
-  "short_name": "Lyriks",
+  "name": "Lyrks",
+  "short_name": "Lyrks",
   "start_url": "/Lyrics-App/app.html",
   "scope": "/Lyrics-App/",
   "display": "standalone",
