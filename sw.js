@@ -1,5 +1,5 @@
-const CACHE='lyrics-pwa-v52';
-const FILES=['./','./index.html','./install.html','./install-v52.html','./app.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./icon-maskable.png','./wordmark-dark.svg','./wordmark-light.svg','./brand-lockup-dark.svg','./brand-lockup-light.svg'];
+const CACHE='lyrics-pwa-v53';
+const FILES=['./','./index.html','./install.html','./install-v52.html','./install-v53.html','./app.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./icon-maskable.png','./wordmark-dark.svg','./wordmark-light.svg','./brand-lockup-dark.svg','./brand-lockup-light.svg','./fonts/LeagueSpartan.ttf'];
 const urls=new Set(FILES.map(p=>new URL(p,self.registration.scope).pathname));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('lyrics-pwa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
