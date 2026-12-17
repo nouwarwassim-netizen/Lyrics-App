@@ -169,11 +169,32 @@ let driveBusy=false;async function driveAction(restore){if(driveBusy)return;driv
 if(previous)closeBackupVisual();if(previous&&!await askConfirm('Replace the existing Google Drive backup with your current library and setlists?')){driveStatus.textContent='Backup cancelled.';return}driveStatus.textContent='Uploading backup to Google Drive…';backupVisual('Backing up to Drive','Uploading your songs and setlists…');const data=JSON.stringify({version:2,songs,sets},null,2);const upload='https://www.googleapis.com/upload/drive/v3/files';if(previous){await driveFetch(upload+'/'+encodeURIComponent(previous.id)+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:data})}else{const boundary='leeriks_'+Date.now();const meta={name:'lyrks-backup.json',mimeType:'application/json',parents:[folder]};const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+data+'\r\n--'+boundary+'--\r\n';await driveFetch(upload+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body})}let backupPath='Lyrks / lyrks-backup.json';try{await driveFetch(driveBase+'/'+encodeURIComponent(folder),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Lyrks'})});if(previous&&previous.name!=='lyrks-backup.json')await driveFetch(driveBase+'/'+encodeURIComponent(previous.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'lyrks-backup.json'})})}catch(e){backupPath='your existing backup folder (name update unavailable)'}const stamp=new Date().toISOString();try{localStorage.setItem('leeriks-last-drive-backup',stamp)}catch{}driveStatus.textContent='Saved to Google Drive / '+backupPath+' · '+new Date(stamp).toLocaleString();backupVisual('Backup successful','Saved to Google Drive / '+backupPath,'success')}catch(e){driveStatus.textContent='Google Drive: '+e.message+' No local download was started.';backupVisual('Google Drive error',e.message,'error')}finally{driveBusy=false;$('driveBackup').disabled=$('driveRestore').disabled=false}}
 $('driveBackup').onclick=()=>driveAction(false);$('driveRestore').onclick=()=>driveAction(true);try{const last=localStorage.getItem('leeriks-last-drive-backup');if(last)driveStatus.textContent='Last Drive backup: '+new Date(last).toLocaleString()}catch{}
 async function backInside(){if($('autoSettings').open){$('autoSettings').close();return}if($('voiceSettings').open){$('voiceSettings').close();return}if($('backupDialog').open){if(!$('backupDialog').classList.contains('busy'))closeBackupVisual();return}if($('brandDialog').open){$('brandDialog').close();return}if($('songMenu').open){$('songMenu').close();return}if(!$('editor').hidden){if(!editorDirty()||await askConfirm('Discard unsaved changes and go back?')){closeEditor()}return}if(index>=0){$('closeSong').click();return}if(bulkIds.size){bulkIds.clear();paintBulkSelection();return}if(picking&&pickerSelection.size){pickerSelection.clear();drawManage();return}if(picking||managing){leaveSetManagement();return}if($('backupMenu').open){$('backupMenu').open=false;return}if(setOpened){$('setReaderBack').click();return}if(tab==='setlists'){$('allTab').click();return}if(query){query='';$('search').value='';render();return}notice('You are at the song library. Use Home to leave Lyrks.')}
-// Arm an in-app Back entry after real user activation so Android Chromium does not skip a purely script-created startup entry.
-let backArmed=false;
-function armBackGuard(e){if(backArmed||!e.isTrusted)return;try{history.replaceState({lyricsRoot:true},'');history.pushState({lyricsBackGuard:true},'');backArmed=true}catch{}}
-document.addEventListener('click',armBackGuard,true);
-document.addEventListener('keydown',armBackGuard,true);
-window.addEventListener('popstate',()=>{backArmed=false;try{history.pushState({lyricsBackGuard:true},'')}catch{}backInside()});
+// Native close requests handle Android Back for transient in-app views, even when a long hold suppresses click.
+let backWatcher=null,handlingBack=false;
+function hasInnerBack(){return !$('editor').hidden||index>=0||bulkIds.size>0||picking||managing||$('backupMenu').open||setOpened||tab==='setlists'||!!query}
+function syncBackWatcher(){
+  if(!androidNav||typeof window.CloseWatcher!=='function')return;
+  const needed=hasInnerBack()&&!document.querySelector('dialog[open]');
+  if(!needed){if(backWatcher){backWatcher.destroy();backWatcher=null}return}
+  if(backWatcher||handlingBack)return;
+  try{const watcher=new window.CloseWatcher();backWatcher=watcher;
+    watcher.addEventListener('close',()=>{if(backWatcher!==watcher)return;backWatcher=null;void runBackInside()},{once:true});
+  }catch{}
+}
+async function runBackInside(){if(handlingBack)return;handlingBack=true;try{await backInside()}finally{handlingBack=false;syncBackWatcher()}}
+const backObserver=new MutationObserver(syncBackWatcher);
+backObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','class','open']});
+document.addEventListener('input',syncBackWatcher);
+syncBackWatcher();
+// History fallback for browsers without native close requests. Touch release is essential:
+// a long press deliberately suppresses click, so click-only activation misses selection.
+function armBackGuard(e){
+  if(e&&!e.isTrusted)return;
+  if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return;
+  try{if(!history.state?.lyricsBackGuard){history.replaceState({lyricsRoot:true},'');history.pushState({lyricsBackGuard:true},'')}}catch{}
+  syncBackWatcher();
+}
+for(const type of ['pointerup','touchend','click','keydown'])document.addEventListener(type,armBackGuard,{capture:true,passive:true});
+window.addEventListener('popstate',()=>{if(!history.state?.lyricsRoot&&!history.state?.lyricsBackGuard)return;armBackGuard();void runBackInside()});
 })();
 </script></body></html>
