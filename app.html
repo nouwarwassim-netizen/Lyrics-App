@@ -279,7 +279,7 @@ function moveLyricPinch(e){
  if(n===parseFloat(screen.style.fontSize))return;
  screen.style.fontSize=n+'px';p.song.size=n;p.changed=true;
  if(p.anchor&&p.anchor.line.isConnected){const r=p.anchor.line.getBoundingClientRect();screen.scrollTop+=r.top+p.anchor.fraction*r.height-pinchMidY(e.touches)}
- manualAutoScroll();progress();
+ manualAutoScroll();progress();scheduleInk();
 }
 function endLyricPinch(e){
  if(!lyricPinch||e.touches.length>=2)return;
