@@ -1,4 +1,4 @@
-const CACHE='lyrics-pwa-v124';
+const CACHE='lyrics-pwa-v125';
 const FILES=['./','./index.html','./install.html','./install-v52.html','./install-v53.html','./install-v54.html','./install-v63.html','./install-v64.html','./app.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./icon-maskable.png','./preview-lyrks.svg','./wordmark-dark.svg','./wordmark-light.svg','./brand-lockup-dark.svg','./brand-lockup-light.svg','./fonts/LeagueSpartan.ttf'];
 const urls=new Set(FILES.map(p=>new URL(p,self.registration.scope).pathname));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
