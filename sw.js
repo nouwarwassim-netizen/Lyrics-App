@@ -1,5 +1,5 @@
 // Update the build number in the app, installer aliases and this worker together.
-const BUILD='143';
+const BUILD='144';
 const CACHE='lyrics-pwa-v'+BUILD;
 const FILES=[
  './','./index.html','./install.html','./install-v52.html','./install-v53.html',
@@ -32,6 +32,11 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await Promise.all(keys.filter(key=>/^lyrics-pwa-v\d+$/.test(key)&&key!==CACHE).map(key=>caches.delete(key)));
  await self.clients.claim()
 })()));
+// A network-only update page can verify this worker even while an older
+// cache controls the running app. This check never interrupts a session.
+self.addEventListener('message',event=>{
+ if(event.data==='lyrks-build')event.ports?.[0]?.postMessage({build:BUILD})
+});
 self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET')return;
