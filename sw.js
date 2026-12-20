@@ -1,5 +1,5 @@
 // Update the build number in the app, installer aliases and this worker together.
-const BUILD='145';
+const BUILD='146';
 const CACHE='lyrics-pwa-v'+BUILD;
 const FILES=[
  './','./index.html','./install.html','./install-v52.html','./install-v53.html',
