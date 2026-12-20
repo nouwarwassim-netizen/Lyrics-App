@@ -2,92 +2,101 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="lyrks-build" content="145">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111315">
-<title>Update Lyrks</title>
-<link rel="icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lyrks</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg">
 <style>
 @font-face{font-family:LyrksUI;src:url("./fonts/LeagueSpartan.ttf") format("truetype");font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;background:#111315;color:#f8f5ef;display:grid;place-items:center;
- padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));font:16px/1.5 system-ui,sans-serif}
-main{width:min(100%,370px)}
-img{display:block;width:185px;max-width:65%;margin:0 auto 36px}
-section{background:#1a1d20;border:1px solid #383c40;border-radius:18px;padding:24px}
-h1{font:700 25px/1.1 LyrksUI,Arial,sans-serif;margin:0;color:#b8df0d}
-p{margin:13px 0 0}
-small{display:block;font-size:14px;color:#c2c4c5;padding-top:16px;border-top:1px solid #383c40;margin-top:18px}
-button{display:block;width:100%;min-height:48px;background:#b8df0d;color:#111315;font:650 18px LyrksUI,Arial,sans-serif;border:0;border-radius:12px;margin-top:16px;cursor:pointer}
+ padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));font:16px/1.45 system-ui,sans-serif}
+main{text-align:center;width:min(100%,340px)}
+img{display:block;width:190px;max-width:70%;margin:0 auto 24px}
+#progress{width:26px;height:26px;border:3px solid #333a20;border-top-color:#b8df0d;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#progress{animation:none}}
+p{font-size:15px;margin:16px auto 0;color:#c6c7c9}
+button{min-height:48px;width:100%;max-width:246px;margin-top:20px;background:#b8df0d;color:#111315;font:650 19px LyrksUI,Arial,sans-serif;border:0;border-radius:13px;cursor:pointer}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
  <img src="./brand-lockup-dark.svg" alt="Lyrks by NŪWĀR">
- <section aria-live="polite" aria-atomic="true">
-  <h1 id="headline">Checking for updates…</h1>
-  <p id="steps">Keep this page open while Lyrks checks the offline version.</p>
-  <button type="button" id="retry" hidden>Check again</button>
-  <small>This page only updates the app. It doesn’t open your songbook or change your backups.</small>
- </section>
+ <div id="progress" aria-hidden="true"></div>
+ <p id="status" role="status">Opening Lyrks…</p>
+ <button type="button" id="resume" hidden>Return to Lyrks</button>
 </main>
 <script>
-const headline=document.getElementById('headline'),steps=document.getElementById('steps'),retry=document.getElementById('retry');
-function message(title,detail,again=false){
- headline.textContent=title;steps.textContent=detail;retry.hidden=!again
+// Compatibility for old recovery links. The normal restore path stays in app.html.
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const progress=document.getElementById('progress'),statusLine=document.getElementById('status'),resume=document.getElementById('resume');
+let workerAPI;
+try{workerAPI=navigator.serviceWorker}catch{}
+const homeHint='Open Lyrks from your Home Screen.';
+function fallback(text,canFocus=false){
+ progress.hidden=true;statusLine.textContent=text;resume.hidden=!canFocus
 }
-function identify(worker){
- return new Promise(resolve=>{
-  const channel=new MessageChannel();
-  function finish(build){clearTimeout(timer);channel.port1.close();resolve(build)}
-  const timer=setTimeout(()=>finish(null),3000);
-  channel.port1.onmessage=event=>finish(Number(event.data?.build));
-  try{worker.postMessage('lyrks-build',[channel.port2])}catch{finish(null)}
- })
-}
-async function checkUpdate(id){
- const registration=await navigator.serviceWorker.getRegistration('./');
+async function latestWorker(){
+ if(!workerAPI)return null;
  const scope=new URL('./',location.href).href;
- if(!registration||registration.scope!==scope)return null;
- await registration.update();
- if(id!==attempt)return null;
- const pending=registration.installing;
- if(pending?.state==='installing'){
-  message('Downloading update…','Keep this page open until the update is ready.');
+ let registration=await workerAPI.getRegistration(scope);
+ if(!registration||registration.scope!==scope){
+  if(!standalone)return null;
+  registration=await workerAPI.register('./sw.js',{updateViaCache:'none'})
+ }else{
+  // If the connection drops, use the last complete installed build.
+  try{await registration.update()}catch{}
+ }
+ const candidate=registration.installing||registration.waiting||registration.active;
+ if(!candidate)return null;
+ if(candidate.state!=='activated'&&candidate.state!=='redundant'){
   await new Promise(resolve=>{
-   function changed(){
-    if(pending.state!=='installing'){pending.removeEventListener('statechange',changed);resolve()}
-   }
-   pending.addEventListener('statechange',changed);changed()
-  });
-  if(pending.state==='redundant')throw Error()
+   const changed=()=>{
+    if(candidate.state==='activated'||candidate.state==='redundant'){
+     candidate.removeEventListener('statechange',changed);resolve()
+    }
+   };
+   candidate.addEventListener('statechange',changed);changed()
+  })
  }
- const candidate=registration.waiting||registration.active;
- if(!candidate)throw Error();
- const version=await identify(candidate);
- if(!Number.isInteger(version)||version<144)throw Error();
- return version
+ return registration.active
 }
-let attempt=0;
-async function check(){
- const id=++attempt;
- if(!('serviceWorker' in navigator)){
-  message('Open in Chrome','Open this link in the same browser you used to install Lyrks.');return
- }
- message('Checking for updates…','Keep this page open while Lyrks checks the offline version.');
+let active=null;
+async function returnToOpenApp(){
+ if(!active){fallback(homeHint);return}
+ resume.hidden=true;
+ const result=await new Promise(resolve=>{
+  const channel=new MessageChannel();
+  const finish=status=>{clearTimeout(timer);channel.port1.close();resolve(status)};
+  const timer=setTimeout(()=>finish('closed'),1400);
+  channel.port1.onmessage=e=>finish(e.data?.status);
+  try{active.postMessage('lyrks-return',[channel.port2])}catch{finish('closed')}
+ });
+ if(result==='focused')fallback('Lyrks is open.');
+ else if(result==='tap')fallback('Your songbook is open in Lyrks.',true);
+ else fallback(homeHint)
+}
+resume.onclick=returnToOpenApp;
+async function start(){
  let timer;
  try{
-  const version=await Promise.race([checkUpdate(id),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),45000)})]);
-  if(id!==attempt)return;
-  if(!version){
-   message('Use the same browser','Open Lyrks once while online, then open this link in the browser you used to install it. On Android, try Chrome.',true);return
-  }
-  message('Lyrks v'+version+' is ready','Close Lyrks and all Lyrks browser tabs, including this one. Then reopen Lyrks from your apps.')
- }catch{
-  if(id===attempt)message('Update not verified','Check your internet connection and try again in a minute. Keep your downloaded JSON files and leave app storage intact.',true)
- }finally{clearTimeout(timer);if(attempt===id)attempt++}
+  active=await Promise.race([latestWorker(),new Promise(resolve=>{
+   timer=setTimeout(()=>resolve(workerAPI?.controller||null),6000)
+  })])
+ }catch{active=workerAPI?.controller||null}
+ finally{clearTimeout(timer)}
+ if(standalone){
+  // Replace this transient screen so system Back cannot return to it.
+  location.replace('./app.html');return
+ }
+ await returnToOpenApp()
 }
-retry.onclick=check;check();
+start();
 </script>
 </body>
 </html>
